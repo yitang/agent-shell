@@ -77,6 +77,10 @@ def analyze(events):
         update = params.get("update") or {}
         session_update = update.get("sessionUpdate") or ""
 
+        # Count each user prompt as a turn
+        if direction == "outgoing" and kind == "request" and method == "session/prompt":
+            sess["turns"] += 1
+
         # Track session creation from outgoing requests
         if direction == "outgoing" and kind == "request" and method == "session/new":
             params_body = obj.get("params") or {}
@@ -137,7 +141,6 @@ def analyze(events):
                 if text:
                     sess["user_messages"].append(text)
             elif session_update == "tool_call":
-                sess["turns"] += 1
                 tool_info = {
                     "title": update.get("title", ""),
                     "kind": update.get("kind", ""),
@@ -185,14 +188,20 @@ def _get_text(update):
 
 
 def _accumulate_usage(sess, usage):
-    """Accumulate token/cost metrics from usage data."""
-    tokens_total = usage.get("totalTokens", 0) or usage.get("total-tokens", 0) or 0
-    sess["total_tokens"] += tokens_total
-    sess["input_tokens"] += usage.get("inputTokens", 0) or usage.get("input-tokens", 0) or 0
-    sess["output_tokens"] += usage.get("outputTokens", 0) or usage.get("output-tokens", 0) or 0
-    sess["thought_tokens"] += usage.get("thoughtTokens", 0) or usage.get("thought-tokens", 0) or 0
+    """Record token/cost metrics from usage data.
+
+    ACP response usage is cumulative (per-session totals), so each
+    update replaces the previous value rather than adding to it."""
+
+    def latest(current, new):
+        return new if new else current
+
+    sess["total_tokens"] = latest(sess["total_tokens"], usage.get("totalTokens", 0) or usage.get("total-tokens", 0) or 0)
+    sess["input_tokens"] = latest(sess["input_tokens"], usage.get("inputTokens", 0) or usage.get("input-tokens", 0) or 0)
+    sess["output_tokens"] = latest(sess["output_tokens"], usage.get("outputTokens", 0) or usage.get("output-tokens", 0) or 0)
+    sess["thought_tokens"] = latest(sess["thought_tokens"], usage.get("thoughtTokens", 0) or usage.get("thought-tokens", 0) or 0)
     cost = usage.get("costAmount", 0) or usage.get("cost-amount", 0) or 0.0
-    sess["total_cost"] += cost
+    sess["total_cost"] = latest(sess["total_cost"], cost)
 
 
 def print_report(sessions, tool_type_counter):

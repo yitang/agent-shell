@@ -86,10 +86,11 @@ CLIENT, DIRECTION, KIND, and MESSAGE are the same arguments passed to
                     :kind ,(symbol-name kind)
                     :object ,object)))
       (condition-case err
-          (with-temp-buffer
-            (insert (json-serialize entry))
-            (insert "\n")
-            (write-region (point-min) (point-max) file t 'no-message))
+          (let ((coding-system-for-write 'utf-8-unix))
+            (with-temp-buffer
+              (insert (json-serialize entry))
+              (insert "\n")
+              (write-region (point-min) (point-max) file t 'no-message)))
         (error
          (message "ACP traffic write error: %S" err))))))
 
