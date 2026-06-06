@@ -57,6 +57,18 @@ starting the Hermes agent process."
   :type '(repeat string)
   :group 'agent-shell)
 
+(defcustom agent-shell-hermes-default-session-mode-id "accept_edits"
+  "Default ACP session mode for the Hermes agent.
+
+Controls edit approval behavior (file patch/write permission prompts).
+Possible values: "default" (ask every time), "accept_edits" (auto-approve
+edits in workspace and /tmp, except sensitive paths like .git/.ssh/.env), or
+"dont_ask" (auto-approve all non-sensitive edits for the entire session)"
+  :type '(choice (const :tag "Ask every time" nil)
+                 (const :tag "Accept edits (workspace+tmp)" "accept_edits")
+                 (const :tag "Don't ask (session-wide)" "dont_ask"))
+  :group 'agent-shell)
+
 (defun agent-shell-hermes-make-agent-config ()
   "Create a Hermes agent configuration.
 
@@ -71,6 +83,7 @@ Returns an agent configuration alist using `agent-shell-make-agent-config'."
    :welcome-function #'agent-shell-hermes--welcome-message
    :client-maker (lambda (buffer)
                    (agent-shell-hermes-make-client :buffer buffer))
+   :default-session-mode-id (lambda () agent-shell-hermes-default-session-mode-id)
    :install-instructions
    "Defaults to running 'hermes acp' locally.
 Customize \\\\[customize-variable] `agent-shell-hermes-acp-command' for remote setups (e.g., via SSH)."))
